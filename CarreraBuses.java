@@ -1,10 +1,14 @@
-import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
 
 /**
- * Carrera de dos buses en una sola línea horizontal.
- * Cada fotograma vuelve al inicio de la línea con '\r' y la sobrescribe,
- * así la animación no baja ni llena la consola.
+ * Carrera de dos buses dibujados con caracteres ASCII.
+ * El bus A va arriba y el B abajo; ambos avanzan de izquierda a derecha.
+ * Cada fotograma sube el cursor y redibuja la escena en el mismo sitio.
+ *
+ * Ejecutar en una terminal real (PowerShell, Windows Terminal, Terminal de
+ * macOS o de Linux). La consola integrada de muchos IDE no admite estos códigos.
  *
  * Compilar y ejecutar:
  *   javac CarreraBuses.java
@@ -12,20 +16,23 @@ import java.util.Random;
  */
 public class CarreraBuses {
 
-    // Dibujo de cada bus en una línea (guiones, puntos y letras)
-    private static final String BUS_A = "[=A=]oo";
-    private static final String BUS_B = "[=B=]oo";
+    // Dibujo de un bus en 3 líneas (guiones, puntos, barras y ruedas)
+    private static final String[] BUS = {
+        "  _________ ",
+        " |[] [] [] |",
+        " '-O-----O-'"
+    };
 
-    private static final int DISTANCIA = 60;          // longitud de la pista
-    private static final int LONGITUD_LINEA = DISTANCIA + 10;
-    private static final int RETARDO_MS = 80;         // velocidad de la animación
+    private static final int DISTANCIA = 60;   // longitud de la pista
+    private static final int RETARDO_MS = 90;  // velocidad de la animación
+    private static final int ALTO_FRAME = 11;  // líneas que ocupa cada fotograma
+
+    private static boolean primerFrame = true;
 
     public static void main(String[] args) throws InterruptedException {
         Random random = new Random();
         int posA = 0;
         int posB = 0;
-
-        System.out.println("=== CARRERA DE BUSES ===");
 
         while (posA < DISTANCIA && posB < DISTANCIA) {
             posA += 1 + random.nextInt(3);
@@ -39,21 +46,33 @@ public class CarreraBuses {
     }
 
     private static void dibujarFrame(int posA, int posB) {
-        char[] pista = new char[LONGITUD_LINEA];
-        Arrays.fill(pista, '.');
-        pista[DISTANCIA] = '|';                       // línea de meta
+        StringBuilder sb = new StringBuilder();
 
-        escribir(pista, posB, BUS_B);
-        escribir(pista, posA, BUS_A);                 // el A queda encima si se cruzan
-
-        System.out.print("\r" + new String(pista));
-        System.out.flush();
-    }
-
-    private static void escribir(char[] pista, int posicion, String bus) {
-        for (int i = 0; i < bus.length() && posicion + i < pista.length; i++) {
-            pista[posicion + i] = bus.charAt(i);
+        // Subir el cursor al inicio del fotograma anterior
+        if (!primerFrame) {
+            sb.append("\033[").append(ALTO_FRAME).append("A\r");
         }
+        primerFrame = false;
+
+        List<String> lineas = new ArrayList<>();
+        lineas.add("=== CARRERA DE BUSES (A arriba, B abajo) ===");
+        lineas.add("");
+        for (String linea : BUS) {
+            lineas.add(" ".repeat(posA) + linea);
+        }
+        lineas.add("");
+        for (String linea : BUS) {
+            lineas.add(" ".repeat(posB) + linea);
+        }
+        lineas.add("");
+        lineas.add(" ".repeat(DISTANCIA) + "| META");
+
+        for (String linea : lineas) {
+            sb.append("\033[2K").append(linea).append('\n');  // borra la línea y la reescribe
+        }
+
+        System.out.print(sb);
+        System.out.flush();
     }
 
     private static void mostrarGanador(int posA, int posB) {
