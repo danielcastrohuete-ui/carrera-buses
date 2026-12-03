@@ -1,8 +1,10 @@
+import java.util.Arrays;
 import java.util.Random;
 
 /**
- * Animación en consola de una carrera entre dos buses dibujados con
- * caracteres ASCII (puntos, rayas, barras...).
+ * Carrera de dos buses en una sola línea horizontal.
+ * Cada fotograma vuelve al inicio de la línea con '\r' y la sobrescribe,
+ * así la animación no baja ni llena la consola.
  *
  * Compilar y ejecutar:
  *   javac CarreraBuses.java
@@ -10,22 +12,20 @@ import java.util.Random;
  */
 public class CarreraBuses {
 
-    // Dibujo de un bus (todas las líneas deben tener el mismo ancho)
-    private static final String[] BUS = {
-        "  _____________  ",
-        " |_|_|_|_|_|_|_| ",
-        " |  []  []  []  |",
-        " '-(O)------(O)-'"
-    };
+    // Dibujo de cada bus en una línea (guiones, puntos y letras)
+    private static final String BUS_A = "[=A=]oo";
+    private static final String BUS_B = "[=B=]oo";
 
-    private static final int ANCHO_BUS = BUS[0].length();
-    private static final int DISTANCIA = 60;   // longitud de la pista
-    private static final int RETARDO_MS = 90;  // velocidad de la animación
+    private static final int DISTANCIA = 60;          // longitud de la pista
+    private static final int LONGITUD_LINEA = DISTANCIA + 10;
+    private static final int RETARDO_MS = 80;         // velocidad de la animación
 
     public static void main(String[] args) throws InterruptedException {
         Random random = new Random();
         int posA = 0;
         int posB = 0;
+
+        System.out.println("=== CARRERA DE BUSES ===");
 
         while (posA < DISTANCIA && posB < DISTANCIA) {
             posA += 1 + random.nextInt(3);
@@ -34,35 +34,29 @@ public class CarreraBuses {
             Thread.sleep(RETARDO_MS);
         }
 
+        System.out.println();
         mostrarGanador(posA, posB);
     }
 
     private static void dibujarFrame(int posA, int posB) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("\033[H\033[2J");               // limpia la consola
-        sb.append("=== CARRERA DE BUSES ===\n\n");
+        char[] pista = new char[LONGITUD_LINEA];
+        Arrays.fill(pista, '.');
+        pista[DISTANCIA] = '|';                       // línea de meta
 
-        sb.append("Bus A\n");
-        dibujarBus(sb, posA);
-        sb.append("\n");
-        sb.append("Bus B\n");
-        dibujarBus(sb, posB);
+        escribir(pista, posB, BUS_B);
+        escribir(pista, posA, BUS_A);                 // el A queda encima si se cruzan
 
-        sb.append("\n");
-        sb.append(".".repeat(DISTANCIA + ANCHO_BUS + 2)).append(" META\n");
-
-        System.out.print(sb);
+        System.out.print("\r" + new String(pista));
         System.out.flush();
     }
 
-    private static void dibujarBus(StringBuilder sb, int posicion) {
-        for (String linea : BUS) {
-            sb.append(" ".repeat(posicion)).append(linea).append('\n');
+    private static void escribir(char[] pista, int posicion, String bus) {
+        for (int i = 0; i < bus.length() && posicion + i < pista.length; i++) {
+            pista[posicion + i] = bus.charAt(i);
         }
     }
 
     private static void mostrarGanador(int posA, int posB) {
-        System.out.println();
         if (posA >= DISTANCIA && posB >= DISTANCIA) {
             System.out.println("¡Empate! Los dos buses llegan a la vez.");
         } else if (posA >= DISTANCIA) {
