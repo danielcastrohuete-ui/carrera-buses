@@ -1,107 +1,132 @@
-import java.util.Arrays;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.util.Random;
 
+import javax.swing.JFrame;
+import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
+
 /**
- * Carrera de dos buses dibujados con caracteres ASCII.
- * Los dos buses comparten la misma franja horizontal de la pista y avanzan
- * de izquierda a derecha. Si se cruzan, el bus A se dibuja encima del B.
- * Cada fotograma sube el cursor y redibuja la franja en el mismo sitio.
- *
- * Ejecutar en una terminal real (PowerShell, Windows Terminal, Terminal de
- * macOS o de Linux). La consola integrada de muchos IDE no admite estos codigos.
- *
- * Compilar y ejecutar:
- *   javac CarreraBuses.java
- *   java CarreraBuses
- * o directamente, sin compilar (Java 11+):
- *   java CarreraBuses.java
+ * Carrera de dos buses dibujados con puntos y rayas en una ventana.
+ * Cada bus avanza en su carril de izquierda a derecha. Funciona en IntelliJ
+ * (botón Run) sin necesidad de terminal.
  */
-public class CarreraBuses {
+public class CarreraBuses extends JPanel {
 
-    // Cada dibujo ocupa 14 columnas y 3 lineas
-    private static final String[] BUS_A = {
-        "  __________  ",
-        " |[A] [] []  |",
-        " '-O------O-' "
-    };
+    private static final int ANCHO = 900;
+    private static final int ALTO = 400;
+    private static final int LARGO_BUS = 140;
+    private static final int ALTO_CUERPO = 50;
+    private static final int META_X = ANCHO - 120;
+    private static final int CARRIL_A_Y = 90;
+    private static final int CARRIL_B_Y = 240;
+    private static final int RETARDO_MS = 30;
 
-    private static final String[] BUS_B = {
-        "  __________  ",
-        " |[B] [] []  |",
-        " '-O------O-' "
-    };
+    private final Random random = new Random();
+    private final Timer timer;
+    private double xA = 20;
+    private double xB = 20;
+    private boolean terminado = false;
+    private String mensaje = "";
 
-    private static final int DISTANCIA = 60;                  // longitud de la pista
-    private static final int ANCHO_BUS = BUS_A[0].length();
-    private static final int ANCHO_TOTAL = DISTANCIA + ANCHO_BUS + 2;
-    private static final int RETARDO_MS = 90;                 // velocidad de la animacion
-    private static final int ALTO_FRAME = 6;                  // lineas que ocupa cada fotograma
-
-    private static boolean primerFrame = true;
-
-    public static void main(String[] args) throws InterruptedException {
-        Random random = new Random();
-        int posA = 0;
-        int posB = 0;
-
-        while (posA < DISTANCIA && posB < DISTANCIA) {
-            posA += 1 + random.nextInt(3);
-            posB += 1 + random.nextInt(3);
-            dibujarFrame(Math.min(posA, DISTANCIA), Math.min(posB, DISTANCIA));
-            Thread.sleep(RETARDO_MS);
-        }
-
-        System.out.println();
-        mostrarGanador(posA, posB);
+    public CarreraBuses() {
+        setPreferredSize(new Dimension(ANCHO, ALTO));
+        setBackground(new Color(245, 245, 240));
+        timer = new Timer(RETARDO_MS, e -> avanzar());
+        timer.start();
     }
 
-    private static void dibujarFrame(int posA, int posB) {
-        // Franja vacia con la linea de meta
-        char[][] franja = new char[BUS_A.length][ANCHO_TOTAL];
-        for (char[] fila : franja) {
-            Arrays.fill(fila, ' ');
-            fila[DISTANCIA] = '|';
+    private void avanzar() {
+        if (terminado) {
+            return;
         }
+        xA += 1 + random.nextDouble() * 3;
+        xB += 1 + random.nextDouble() * 3;
 
-        pintar(franja, BUS_B, posB);   // el B va debajo
-        pintar(franja, BUS_A, posA);   // el A va encima
-
-        StringBuilder sb = new StringBuilder();
-        if (!primerFrame) {
-            // Subir el cursor al inicio del fotograma anterior
-            sb.append("\033[").append(ALTO_FRAME).append("A\r");
-        }
-        primerFrame = false;
-
-        sb.append("\033[2K=== CARRERA DE BUSES ===\n");
-        sb.append("\033[2K\n");
-        for (char[] fila : franja) {
-            sb.append("\033[2K").append(new String(fila)).append('\n');
-        }
-        sb.append("\033[2K\n");
-
-        System.out.print(sb);
-        System.out.flush();
-    }
-
-    // Copia el dibujo completo en la franja (el bus tapa lo que tiene detras)
-    private static void pintar(char[][] franja, String[] bus, int posicion) {
-        for (int r = 0; r < bus.length; r++) {
-            for (int c = 0; c < ANCHO_BUS; c++) {
-                if (posicion + c < ANCHO_TOTAL) {
-                    franja[r][posicion + c] = bus[r].charAt(c);
-                }
+        boolean llegaA = xA + LARGO_BUS >= META_X;
+        boolean llegaB = xB + LARGO_BUS >= META_X;
+        if (llegaA || llegaB) {
+            terminado = true;
+            timer.stop();
+            if (llegaA && llegaB) {
+                mensaje = "Empate! Los dos buses llegan a la vez.";
+            } else if (llegaA) {
+                mensaje = "Gana el Bus A!";
+            } else {
+                mensaje = "Gana el Bus B!";
             }
         }
+        repaint();
     }
 
-    private static void mostrarGanador(int posA, int posB) {
-        if (posA >= DISTANCIA && posB >= DISTANCIA) {
-            System.out.println("Empate! Los dos buses llegan a la vez.");
-        } else if (posA >= DISTANCIA) {
-            System.out.println("Gana el Bus A!");
-        } else {
-            System.out.println("Gana el Bus B!");
+    @Override
+    protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+        g2.setColor(Color.DARK_GRAY);
+        g2.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 20));
+        g2.drawString("Carrera de buses", 20, 40);
+
+        // Línea de meta con puntos
+        g2.setStroke(new BasicStroke(3, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1f, new float[]{1f, 10f}, 0f));
+        g2.drawLine(META_X, 60, META_X, 340);
+
+        // Carriles con rayas
+        g2.setStroke(new BasicStroke(2, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f, new float[]{12f, 8f}, 0f));
+        g2.setColor(Color.LIGHT_GRAY);
+        g2.drawLine(20, CARRIL_A_Y + ALTO_CUERPO + 30, META_X, CARRIL_A_Y + ALTO_CUERPO + 30);
+        g2.drawLine(20, CARRIL_B_Y + ALTO_CUERPO + 30, META_X, CARRIL_B_Y + ALTO_CUERPO + 30);
+
+        dibujarBus(g2, (int) xA, CARRIL_A_Y, new Color(200, 40, 40), "A");
+        dibujarBus(g2, (int) xB, CARRIL_B_Y, new Color(40, 90, 200), "B");
+
+        if (terminado) {
+            g2.setColor(Color.BLACK);
+            g2.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 22));
+            g2.drawString(mensaje, 20, 380);
         }
+        g2.dispose();
+    }
+
+    // Bus hecho con rayas (contorno), puntos (ventanas) y círculos (ruedas)
+    private void dibujarBus(Graphics2D g2, int x, int y, Color color, String nombre) {
+        g2.setColor(color);
+        g2.setStroke(new BasicStroke(3, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 10f, new float[]{10f, 6f}, 0f));
+        g2.drawRoundRect(x, y, LARGO_BUS, ALTO_CUERPO, 14, 14);
+
+        // Ventanas como puntos
+        g2.setStroke(new BasicStroke(1));
+        g2.setColor(color);
+        for (int i = 0; i < 4; i++) {
+            g2.fillOval(x + 16 + i * 28, y + 12, 12, 12);
+        }
+
+        // Letra del bus
+        g2.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 18));
+        g2.drawString(nombre, x + LARGO_BUS / 2 - 5, y + ALTO_CUERPO - 10);
+
+        // Ruedas
+        g2.setColor(Color.DARK_GRAY);
+        g2.fillOval(x + 20, y + ALTO_CUERPO - 8, 24, 24);
+        g2.fillOval(x + LARGO_BUS - 44, y + ALTO_CUERPO - 8, 24, 24);
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> {
+            JFrame ventana = new JFrame("Carrera de buses");
+            ventana.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+            ventana.add(new CarreraBuses());
+            ventana.pack();
+            ventana.setLocationRelativeTo(null);
+            ventana.setVisible(true);
+        });
     }
 }
