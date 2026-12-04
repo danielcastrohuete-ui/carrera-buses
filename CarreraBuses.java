@@ -14,8 +14,8 @@ import javax.swing.Timer;
 
 /**
  * Carrera de dos buses dibujados con puntos y rayas en una ventana.
- * Cada bus avanza en su carril de izquierda a derecha. Funciona en IntelliJ
- * (botón Run) sin necesidad de terminal.
+ * Cada bus avanza en su carril de izquierda a derecha, con velocidades y
+ * posiciones iniciales aleatorias. Funciona en IntelliJ (botón Run).
  */
 public class CarreraBuses extends JPanel {
 
@@ -27,17 +27,23 @@ public class CarreraBuses extends JPanel {
     private static final int CARRIL_A_Y = 90;
     private static final int CARRIL_B_Y = 240;
     private static final int RETARDO_MS = 30;
+    private static final int TICKS_POR_CAMBIO = 15;   // cada ~0,45 s cambian las velocidades
 
     private final Random random = new Random();
     private final Timer timer;
-    private double xA = 20;
-    private double xB = 20;
+    private double xA;
+    private double xB;
+    private double velocidadA;
+    private double velocidadB;
+    private int ticks = 0;
     private boolean terminado = false;
     private String mensaje = "";
 
     public CarreraBuses() {
         setPreferredSize(new Dimension(ANCHO, ALTO));
         setBackground(new Color(245, 245, 240));
+        xA = 20 + random.nextInt(40);
+        xB = 20 + random.nextInt(40);
         timer = new Timer(RETARDO_MS, e -> avanzar());
         timer.start();
     }
@@ -46,8 +52,16 @@ public class CarreraBuses extends JPanel {
         if (terminado) {
             return;
         }
-        xA += 1 + random.nextDouble() * 3;
-        xB += 1 + random.nextDouble() * 3;
+
+        // Cada cierto tiempo, cada bus elige una velocidad nueva al azar
+        if (ticks % TICKS_POR_CAMBIO == 0) {
+            velocidadA = velocidadAleatoria();
+            velocidadB = velocidadAleatoria();
+        }
+        ticks++;
+
+        xA += velocidadA;
+        xB += velocidadB;
 
         boolean llegaA = xA + LARGO_BUS >= META_X;
         boolean llegaB = xB + LARGO_BUS >= META_X;
@@ -63,6 +77,11 @@ public class CarreraBuses extends JPanel {
             }
         }
         repaint();
+    }
+
+    // Entre 0,3 (casi parado) y 5 píxeles por fotograma
+    private double velocidadAleatoria() {
+        return 0.3 + random.nextDouble() * 4.7;
     }
 
     @Override
