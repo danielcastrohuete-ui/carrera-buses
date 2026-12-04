@@ -5,6 +5,8 @@ import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
 
 import javax.swing.JFrame;
@@ -13,28 +15,33 @@ import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
 /**
- * Carrera de dos buses dibujados con puntos y rayas en una ventana.
+ * Carrera de cuatro buses dibujados con puntos y rayas en una ventana.
  * Cada bus avanza en su carril de izquierda a derecha, con velocidades y
  * posiciones iniciales aleatorias. Funciona en IntelliJ (botón Run).
  */
 public class CarreraBuses extends JPanel {
 
     private static final int ANCHO = 900;
-    private static final int ALTO = 400;
+    private static final int ALTO = 500;
+    private static final int NUM_BUSES = 4;
     private static final int LARGO_BUS = 140;
     private static final int ALTO_CUERPO = 50;
     private static final int META_X = ANCHO - 120;
-    private static final int CARRIL_A_Y = 90;
-    private static final int CARRIL_B_Y = 240;
+    private static final int[] CARRIL_Y = {80, 180, 280, 380};
+    private static final Color[] COLORES = {
+        new Color(200, 40, 40),
+        new Color(40, 90, 200),
+        new Color(40, 150, 70),
+        new Color(230, 140, 30)
+    };
+    private static final String[] NOMBRES = {"A", "B", "C", "D"};
     private static final int RETARDO_MS = 30;
     private static final int TICKS_POR_CAMBIO = 15;   // cada ~0,45 s cambian las velocidades
 
     private final Random random = new Random();
     private final Timer timer;
-    private double xA;
-    private double xB;
-    private double velocidadA;
-    private double velocidadB;
+    private final double[] x = new double[NUM_BUSES];
+    private final double[] velocidad = new double[NUM_BUSES];
     private int ticks = 0;
     private boolean terminado = false;
     private String mensaje = "";
@@ -42,8 +49,9 @@ public class CarreraBuses extends JPanel {
     public CarreraBuses() {
         setPreferredSize(new Dimension(ANCHO, ALTO));
         setBackground(new Color(245, 245, 240));
-        xA = 20 + random.nextInt(40);
-        xB = 20 + random.nextInt(40);
+        for (int i = 0; i < NUM_BUSES; i++) {
+            x[i] = 20 + random.nextInt(40);
+        }
         timer = new Timer(RETARDO_MS, e -> avanzar());
         timer.start();
     }
@@ -55,25 +63,27 @@ public class CarreraBuses extends JPanel {
 
         // Cada cierto tiempo, cada bus elige una velocidad nueva al azar
         if (ticks % TICKS_POR_CAMBIO == 0) {
-            velocidadA = velocidadAleatoria();
-            velocidadB = velocidadAleatoria();
+            for (int i = 0; i < NUM_BUSES; i++) {
+                velocidad[i] = velocidadAleatoria();
+            }
         }
         ticks++;
 
-        xA += velocidadA;
-        xB += velocidadB;
+        List<String> ganadores = new ArrayList<>();
+        for (int i = 0; i < NUM_BUSES; i++) {
+            x[i] += velocidad[i];
+            if (x[i] + LARGO_BUS >= META_X) {
+                ganadores.add(NOMBRES[i]);
+            }
+        }
 
-        boolean llegaA = xA + LARGO_BUS >= META_X;
-        boolean llegaB = xB + LARGO_BUS >= META_X;
-        if (llegaA || llegaB) {
+        if (!ganadores.isEmpty()) {
             terminado = true;
             timer.stop();
-            if (llegaA && llegaB) {
-                mensaje = "Empate! Los dos buses llegan a la vez.";
-            } else if (llegaA) {
-                mensaje = "Gana el Bus A!";
+            if (ganadores.size() == 1) {
+                mensaje = "Gana el Bus " + ganadores.get(0) + "!";
             } else {
-                mensaje = "Gana el Bus B!";
+                mensaje = "Empate entre los buses " + String.join(", ", ganadores) + "!";
             }
         }
         repaint();
@@ -96,21 +106,24 @@ public class CarreraBuses extends JPanel {
 
         // Línea de meta con puntos
         g2.setStroke(new BasicStroke(3, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1f, new float[]{1f, 10f}, 0f));
-        g2.drawLine(META_X, 60, META_X, 340);
+        g2.drawLine(META_X, 60, META_X, 470);
 
         // Carriles con rayas
         g2.setStroke(new BasicStroke(2, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f, new float[]{12f, 8f}, 0f));
         g2.setColor(Color.LIGHT_GRAY);
-        g2.drawLine(20, CARRIL_A_Y + ALTO_CUERPO + 30, META_X, CARRIL_A_Y + ALTO_CUERPO + 30);
-        g2.drawLine(20, CARRIL_B_Y + ALTO_CUERPO + 30, META_X, CARRIL_B_Y + ALTO_CUERPO + 30);
+        for (int i = 0; i < NUM_BUSES; i++) {
+            int yCarril = CARRIL_Y[i] + ALTO_CUERPO + 30;
+            g2.drawLine(20, yCarril, META_X, yCarril);
+        }
 
-        dibujarBus(g2, (int) xA, CARRIL_A_Y, new Color(200, 40, 40), "A");
-        dibujarBus(g2, (int) xB, CARRIL_B_Y, new Color(40, 90, 200), "B");
+        for (int i = 0; i < NUM_BUSES; i++) {
+            dibujarBus(g2, (int) x[i], CARRIL_Y[i], COLORES[i], NOMBRES[i]);
+        }
 
         if (terminado) {
             g2.setColor(Color.BLACK);
             g2.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 22));
-            g2.drawString(mensaje, 20, 380);
+            g2.drawString(mensaje, 20, 490);
         }
         g2.dispose();
     }
@@ -123,7 +136,6 @@ public class CarreraBuses extends JPanel {
 
         // Ventanas como puntos
         g2.setStroke(new BasicStroke(1));
-        g2.setColor(color);
         for (int i = 0; i < 4; i++) {
             g2.fillOval(x + 16 + i * 28, y + 12, 12, 12);
         }
